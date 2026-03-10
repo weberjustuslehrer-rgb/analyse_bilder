@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bildanalyse-Tool</title>
+  <style>
+    :root{
+      --bg:#f6f7fb;
+      --card:#ffffff;
+      --text:#1f2430;
+      --muted:#5b6578;
+      --accent:#2f6fed;
+      --border:#e6e9f2;
+      --shadow:0 10px 30px rgba(31,36,48,.08);
+      --radius:16px;
+      --ok:#15803d;
+      --warn:#b45309;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+    .wrap{max-width:1080px;margin:0 auto;padding:24px 16px 40px}
+    h1{margin:0 0 8px;font-size:28px}
+    .sub{color:var(--muted);margin-bottom:20px}
+    .grid{display:grid;grid-template-columns:360px 1fr;gap:16px}
+    @media(max-width:860px){.grid{grid-template-columns:1fr}}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+    .dropzone{border:2px dashed #cfd6e6;border-radius:16px;padding:20px;text-align:center;background:#fbfcff}
+    .dropzone.dragover{border-color:var(--accent);background:#eef4ff}
+    .btn{display:inline-block;margin-top:12px;border:none;background:var(--accent);color:white;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer}
+    .btn.secondary{background:#fff;color:var(--text);border:1px solid var(--border);margin-left:8px}
+    input[type=file]{display:none}
+    .info-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    @media(max-width:700px){.info-grid{grid-template-columns:1fr}}
+    .info-box{border:1px solid var(--border);border-radius:12px;padding:12px;background:#fbfcff}
+    .label{font-size:12px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+    .value{font-size:16px;font-weight:600;word-break:break-word}
+    .small-note{font-size:14px;font-weight:500;line-height:1.5}
+    .preview{width:100%;max-height:350px;object-fit:contain;border-radius:10px;margin-top:10px;border:1px solid var(--border);background:#f0f2f8}
+    .notice{margin-top:14px;padding:10px 12px;border-radius:10px;font-size:14px}
+    .notice.ok{background:#f0fdf4;color:var(--ok)}
+    .notice.warn{background:#fff7ed;color:var(--warn)}
+    .merkbox{margin-top:12px;padding:12px 14px;border:1px solid #d7e5ff;background:#f5f9ff;border-radius:12px;color:#24406f;font-size:14px;line-height:1.5}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Bildanalyse-Tool</h1>
+  <div class="sub">Lade eine PBM-, PGM-, PNG- oder JPG-Datei hoch. Das Tool zeigt Dateigröße, Bildgröße, Pixelzahl, Farbtiefe und zusätzlich die theoretische Rohgröße des Bildes.</div>
+  <div class="grid">
+    <section class="card">
+      <div id="dropzone" class="dropzone">
+        <b>Datei auswählen</b><br>
+        Klick oder Drag & Drop
+        <br>
+        <label class="btn" for="fileInput">Datei öffnen</label>
+        <button id="resetBtn" class="btn secondary" type="button">Reset</button>
+        <input id="fileInput" type="file" accept=".pbm,.pgm,.png,.jpg,.jpeg,image/png,image/jpeg">
+      </div>
+      <div id="status" class="notice warn">Noch keine Datei geladen</div>
+      <div id="sourceBox" class="merkbox" style="display:none; margin-top:12px;">
+        <strong>Quelltext der PBM/PGM-Datei</strong><br>
+        <pre id="sourceText" style="margin:10px 0 0; white-space:pre-wrap; word-break:break-word; max-height:260px; overflow:auto; background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:13px; line-height:1.45;"></pre>
+      </div>
+      <div class="merkbox">
+        <strong>Didaktischer Hinweis:</strong><br>
+        Die <strong>theoretische Rohgröße</strong> beschreibt, wie viele Bilddaten inhaltlich im Bild stecken.<br>
+        Die <strong>tatsächliche Dateigröße</strong> ist die Größe der gespeicherten Datei.
+      </div>
+    </section>
+    <section class="card">
+      <div class="info-grid">
+        <div class="info-box"><div class="label">Dateiname</div><div id="name" class="value">–</div></div>
+        <div class="info-box"><div class="label">Format</div><div id="format" class="value">–</div></div>
+        <div class="info-box"><div class="label">Dateigröße</div><div id="filesize" class="value">–</div></div>
+        <div class="info-box"><div class="label">Bildgröße</div><div id="dimensions" class="value">–</div></div>
+        <div class="info-box"><div class="label">Pixelzahl</div><div id="pixels" class="value">–</div></div>
+        <div class="info-box"><div class="label">Farbtiefe / Einordnung</div><div id="colorDepth" class="value">–</div></div>
+        <div class="info-box"><div class="label">Farbkanäle</div><div id="channels" class="value">–</div></div>
+        <div class="info-box"><div class="label">Bits pro Pixel</div><div id="bpp" class="value">–</div></div>
+        <div class="info-box"><div class="label">Bytes pro Pixel</div><div id="bytepp" class="value">–</div></div>
+        <div class="info-box"><div class="label">Theoretische Rohgröße</div><div id="raw" class="value">–</div></div>
+        <div class="info-box"><div class="label">Tatsächliche Dateigröße</div><div id="realSizeCompare" class="value">–</div></div>
+        <div class="info-box"><div class="label">Analyse P1 / P2</div><div id="pnmAnalysis" class="value small-note">–</div></div>
+        <div class="info-box"><div class="label">Besonderheit</div><div id="notes" class="value small-note">–</div></div>
+      </div>
+      <img id="preview" class="preview" alt="Bildvorschau">
+    </section>
+  </div>
+</div>
+<script>
+  const fileInput=document.getElementById("fileInput")
+  const dropzone=document.getElementById("dropzone")
+  const status=document.getElementById("status")
+  const preview=document.getElementById("preview")
+  const resetBtn=document.getElementById("resetBtn")
+  const sourceBox=document.getElementById("sourceBox")
+  const sourceText=document.getElementById("sourceText")
+
+  const out={
+    name:document.getElementById("name"),
+    format:document.getElementById("format"),
+    filesize:document.getElementById("filesize"),
+    dimensions:document.getElementById("dimensions"),
+    pixels:document.getElementById("pixels"),
+    colorDepth:document.getElementById("colorDepth"),
+    channels:document.getElementById("channels"),
+    bpp:document.getElementById("bpp"),
+    bytepp:document.getElementById("bytepp"),
+    raw:document.getElementById("raw"),
+    realSizeCompare:document.getElementById("realSizeCompare"),
+    pnmAnalysis:document.getElementById("pnmAnalysis"),
+    notes:document.getElementById("notes")
+  }
+
+  function fmtBytes(b){
+    if(!Number.isFinite(b)) return "–"
+    if(b<1000) return b+" Byte"
+    if(b<1e6) return (b/1000).toFixed(2)+" KB"
+    return (b/1e6).toFixed(2)+" MB"
+  }
+
+  function number(n){return new Intl.NumberFormat("de-DE").format(n)}
+
+  function setStatus(t,ok=true){
+    status.className="notice "+(ok?"ok":"warn")
+    status.textContent=t
+  }
+
+  function resetOutput(){
+    Object.values(out).forEach(el=>el.textContent="–")
+    preview.removeAttribute("src")
+    sourceBox.style.display="none"
+    sourceText.textContent=""
+    setStatus("Noch keine Datei geladen",false)
+  }
+
+  function calcRaw(pixel,bpp){
+    const bits=pixel*bpp
+    const bytes=bits/8
+    return {bits,bytes,text: number(bits)+" Bit ("+fmtBytes(bytes)+")"}
+  }
+
+  function buildCanvasPreview(width,height,pixels,mode,maxVal=255){
+    const canvas=document.createElement("canvas")
+    canvas.width=width
+    canvas.height=height
+    const ctx=canvas.getContext("2d")
+    const imageData=ctx.createImageData(width,height)
+    for(let i=0;i<width*height;i++){
+      const v=pixels[i] ?? 0
+      let gray=0
+      if(mode==="PBM") gray=v===1?0:255
+      if(mode==="PGM") gray=Math.round((v/maxVal)*255)
+      imageData.data[i*4]=gray
+      imageData.data[i*4+1]=gray
+      imageData.data[i*4+2]=gray
+      imageData.data[i*4+3]=255
+    }
+    ctx.putImageData(imageData,0,0)
+    return canvas.toDataURL("image/png")
+  }
+
+  function parsePNMText(text){
+    const noComments=text.replace(/#[^\n\r]*/g,"")
+    const tokens=noComments.trim().split(/\s+/)
+    const format=tokens[0]
+    const width=parseInt(tokens[1],10)
+    const height=parseInt(tokens[2],10)
+    if(!["P1","P2"].includes(format)) throw new Error("Für die Vorschau werden hier P1 und P2 unterstützt.")
+    if(!Number.isFinite(width)||!Number.isFinite(height)) throw new Error("Breite oder Höhe konnten nicht gelesen werden.")
+    let index=3
+    let maxVal=1
+    if(format==="P2"){
+      maxVal=parseInt(tokens[3],10)
+      index=4
+    }
+    const pixelCount=width*height
+    const data=tokens.slice(index,index+pixelCount).map(v=>parseInt(v,10))
+    if(data.length<pixelCount) throw new Error("Nicht genügend Pixeldaten für die Vorschau gefunden.")
+    return {format,width,height,maxVal,data}
+  }
+
+  function parsePngHeader(buffer){
+    const view=new DataView(buffer)
+    const width=view.getUint32(16)
+    const height=view.getUint32(20)
+    const bitDepth=view.getUint8(24)
+    const colorType=view.getUint8(25)
+    const map={
+      0:{channels:1,label:"Graustufen",bpp:bitDepth},
+      2:{channels:3,label:"RGB",bpp:bitDepth*3},
+      3:{channels:1,label:"Palette",bpp:bitDepth},
+      4:{channels:2,label:"Graustufen + Alpha",bpp:bitDepth*2},
+      6:{channels:4,label:"RGBA",bpp:bitDepth*4}
+    }
+    const entry=map[colorType] || {channels:"?",label:"Unbekannt",bpp:bitDepth}
+    return {width,height,bitDepth,colorType,channels:entry.channels,label:entry.label,bpp:entry.bpp}
+  }
+
+  function parseJpegSize(buffer){
+    const view=new DataView(buffer)
+    if(view.getUint16(0)!==0xFFD8) throw new Error("Ungültige JPEG-Datei")
+    let offset=2
+    while(offset<view.byteLength){
+      if(view.getUint8(offset)!==0xFF){offset++;continue}
+      let marker=view.getUint8(offset+1)
+      while(marker===0xFF){offset++;marker=view.getUint8(offset+1)}
+      if(marker===0xD9||marker===0xDA) break
+      const length=view.getUint16(offset+2)
+      const sofMarkers=[0xC0,0xC1,0xC2,0xC3,0xC5,0xC6,0xC7,0xC9,0xCA,0xCB,0xCD,0xCE,0xCF]
+      if(sofMarkers.includes(marker)){
+        const precision=view.getUint8(offset+4)
+        const height=view.getUint16(offset+5)
+        const width=view.getUint16(offset+7)
+        const channels=view.getUint8(offset+9)
+        return {width,height,precision,channels,bpp:precision*channels}
+      }
+      offset+=2+length
+    }
+    throw new Error("JPEG-Bildgröße konnte nicht bestimmt werden")
+  }
+
+  async function readArrayBuffer(file){
+    return await file.arrayBuffer()
+  }
+
+  function analyzePnm(file){
+    const reader=new FileReader()
+    reader.onload=function(){
+      try{
+        const source=reader.result
+        const parsed=parsePNMText(source)
+        const w=parsed.width
+        const h=parsed.height
+        const pixelCount=w*h
+        let bpp
+        if(parsed.format==="P1"){
+          bpp=1
+        }else{
+          const bits=Math.ceil(Math.log2(parsed.maxVal+1))
+          bpp=bits
+        }
+        const rawInfo=calcRaw(pixelCount,bpp)
+        const headerChars=(parsed.format+"\n").length + (String(w)+" "+String(h)+"\n").length + (parsed.format==="P2" ? (String(parsed.maxVal)+"\n").length : 0)
+        const pixelChars=parsed.data.reduce((sum,v)=>sum+String(v).length,0)
+        const sepSpaces=Math.max(pixelCount-h,0)
+        const lineBreaks=h
+        const roughBytes=headerChars + pixelChars + sepSpaces + lineBreaks
+
+        out.name.textContent=file.name
+        out.format.textContent=parsed.format
+        out.filesize.textContent=fmtBytes(file.size)
+        out.dimensions.textContent=number(w)+" × "+number(h)+" Pixel"
+        out.pixels.textContent=number(pixelCount)
+        if(parsed.format==="P1"){
+          out.colorDepth.textContent="1 Bit pro Pixel (Schwarz/Weiß)"
+        }else{
+          const bits=bpp
+          out.colorDepth.textContent=bits+" Bit pro Pixel (Graustufen)"
+        }
+        out.channels.textContent="1 Kanal"
+        out.bpp.textContent=number(bpp)+" Bit"
+        if(parsed.format==="P1"){
+          out.bytepp.textContent="1 Bit = 0,125 Byte"
+        }else{
+          out.bytepp.textContent=bpp+" Bit = "+(bpp/8).toFixed(3)+" Byte"
+        }
+        out.raw.textContent=rawInfo.text
+        out.realSizeCompare.textContent=number(file.size*8)+" Bit ("+fmtBytes(file.size)+")"
+        out.notes.textContent=parsed.format==="P1" ? "ASCII-basiertes PBM" : "ASCII-basiertes PGM"
+        out.pnmAnalysis.textContent="Theoretische Bilddaten: "+rawInfo.text+". Grobe Text-Datei-Rechnung: Header ca. "+number(headerChars)+" Zeichen, Pixelwerte "+number(pixelChars)+" Zeichen, Trenn-Leerzeichen ca. "+number(sepSpaces)+", Zeilenumbrüche ca. "+number(lineBreaks)+". Zusammen grob "+number(roughBytes)+" Byte."
+        preview.src=buildCanvasPreview(w,h,parsed.data,parsed.format==="P1"?"PBM":"PGM",parsed.maxVal)
+        sourceBox.style.display="block"
+        sourceText.textContent=source
+        setStatus("Bild erfolgreich analysiert",true)
+      }catch(err){
+        setStatus(err.message || "Analyse fehlgeschlagen",false)
+      }
+    }
+    reader.readAsText(file)
+  }
+
+  async function analyzeRasterImage(file,ext){
+    try{
+      const buffer=await readArrayBuffer(file)
+      const url=URL.createObjectURL(file)
+      const img=new Image()
+      img.onload=function(){
+        let width=img.naturalWidth
+        let height=img.naturalHeight
+        let channels="–"
+        let colorDepth="–"
+        let notes="–"
+        let bpp=24
+
+        try{
+          if(ext==="png"){
+            const png=parsePngHeader(buffer)
+            width=png.width
+            height=png.height
+            channels=png.channels+" Kanal/Kanäle"
+            colorDepth=png.bitDepth+" Bit pro Kanal ("+png.label+")"
+            bpp=png.bpp
+            notes="PNG ist verlustfrei komprimiert."
+          }else{
+            const jpg=parseJpegSize(buffer)
+            width=jpg.width
+            height=jpg.height
+            channels=jpg.channels+" Kanal/Kanäle"
+            colorDepth=jpg.precision+" Bit pro Kanal"
+            bpp=jpg.bpp
+            notes="JPEG ist verlustbehaftet komprimiert."
+          }
+        }catch(e){
+          channels=ext==="png" ? "3 Kanal/Kanäle" : "3 Kanal/Kanäle"
+          colorDepth="8 Bit pro Kanal"
+          bpp=24
+          notes="Header konnte nicht vollständig ausgewertet werden."
+        }
+
+        const pixelCount=width*height
+        const rawInfo=calcRaw(pixelCount,bpp)
+
+        out.name.textContent=file.name
+        out.format.textContent=ext.toUpperCase()
+        out.filesize.textContent=fmtBytes(file.size)
+        out.dimensions.textContent=number(width)+" × "+number(height)+" Pixel"
+        out.pixels.textContent=number(pixelCount)
+        out.colorDepth.textContent=colorDepth
+        out.channels.textContent=channels
+        out.bpp.textContent=number(bpp)+" Bit"
+        out.bytepp.textContent=(bpp/8).toFixed(2)+" Byte"
+        out.raw.textContent=rawInfo.text
+        out.realSizeCompare.textContent=number(file.size*8)+" Bit ("+fmtBytes(file.size)+")"
+        out.pnmAnalysis.textContent="–"
+        out.notes.textContent=notes
+        preview.src=url
+        setStatus("Bild erfolgreich analysiert",true)
+      }
+      img.onerror=function(){
+        setStatus("Bild konnte nicht geladen werden",false)
+      }
+      img.src=url
+    }catch(err){
+      setStatus(err.message || "Analyse fehlgeschlagen",false)
+    }
+  }
+
+  function analyzeFile(file){
+    if(!file) return
+    resetOutput()
+    const ext=(file.name.split(".").pop() || "").toLowerCase()
+    if(ext==="pbm"||ext==="pgm") return analyzePnm(file)
+    if(ext==="png"||ext==="jpg"||ext==="jpeg") return analyzeRasterImage(file,ext)
+    setStatus("Dieses Format wird nicht unterstützt",false)
+  }
+
+  fileInput.addEventListener("change",e=>{
+    const f=e.target.files[0]
+    if(f) analyzeFile(f)
+  })
+
+  dropzone.addEventListener("dragover",e=>{e.preventDefault();dropzone.classList.add("dragover")})
+  dropzone.addEventListener("dragleave",()=>dropzone.classList.remove("dragover"))
+  dropzone.addEventListener("drop",e=>{
+    e.preventDefault()
+    dropzone.classList.remove("dragover")
+    const f=e.dataTransfer.files[0]
+    if(f) analyzeFile(f)
+  })
+  resetBtn.addEventListener("click",()=>{fileInput.value="";resetOutput()})
+  resetOutput()
+</script>
+</body>
+</html>
